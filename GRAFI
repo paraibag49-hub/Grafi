@@ -1,0 +1,106 @@
+--[[
+   Shader – PÔR DO SOL SUAVE (mantendo a base original)
+   Sombras definidas, sem quadradinhos, com tom dourado/quente.
+]]
+
+local Lighting = game:GetService("Lighting")
+local Rendering = nil
+pcall(function() Rendering = settings().Rendering end)
+
+local function setProp(obj, prop, value)
+    pcall(function() obj[prop] = value end)
+end
+
+-- Garante que existe um ColorCorrectionEffect
+local colorCorrection = Lighting:FindFirstChildOfClass("ColorCorrectionEffect")
+if not colorCorrection then
+    colorCorrection = Instance.new("ColorCorrectionEffect")
+    colorCorrection.Parent = Lighting
+end
+
+-- ============================================
+-- ADICIONA UM BLOOM LEVE (para o brilho do sol)
+-- ============================================
+local bloom = Lighting:FindFirstChildOfClass("BloomEffect")
+if not bloom then
+    bloom = Instance.new("BloomEffect")
+    bloom.Parent = Lighting
+end
+
+local function applyShadows()
+    -- Qualidade máxima (tenta resolução altíssima)
+    if Rendering then
+        setProp(Rendering, "QualityLevel", 21)
+        pcall(function() Rendering.EnableFRM = true end)
+        pcall(function()
+            Rendering.ShadowMapPixelSize = 8192
+        end)
+    end
+
+    setProp(Lighting, "GlobalShadows", true)
+    setProp(Lighting, "Technology", "ShadowMap")
+
+    -- Suavidade: mantida da sua preferência
+    setProp(Lighting, "ShadowSoftness", 0.22)
+
+    setProp(Lighting, "ShadowColor", Color3.fromRGB(0, 0, 0))
+
+    -- Bias mínimo para sombra colada
+    pcall(function() Lighting.ShadowBias = 0.008 end)
+    pcall(function() Lighting.ShadowDepthBias = 0.001 end)
+
+    setProp(Lighting, "ShadowMaxDistance", 500)
+
+    -- ============================================
+    -- AJUSTE 1: AMBIENTE COM TOM QUENTE (sombra marrom/escura)
+    -- ============================================
+    setProp(Lighting, "Ambient", Color3.fromRGB(25, 18, 15))        -- antes era (10,10,10)
+    setProp(Lighting, "OutdoorAmbient", Color3.fromRGB(30, 20, 15)) -- antes era (8,8,8)
+    setProp(Lighting, "Brightness", 2.0)                            -- mantido
+
+    -- ============================================
+    -- AJUSTE 2: HORÁRIO DO PÔR DO SOL (17:30)
+    -- ============================================
+    setProp(Lighting, "ClockTime", 17.5)   -- antes era 15
+    setProp(Lighting, "GeographicLatitude", 30) -- antes era 40
+
+    -- Névoa (mantida)
+    setProp(Lighting, "FogEnd", 100000)
+    setProp(Lighting, "FogStart", 0)
+
+    -- ============================================
+    -- AJUSTE 3: CORES MAIS VIVAS E FILTRO DOURADO
+    -- ============================================
+    colorCorrection.Saturation = 0.45      -- antes 0.3 (mais vivo)
+    colorCorrection.Contrast = 0.18        -- antes 0.12 (contraste um pouco maior)
+    colorCorrection.Brightness = 0.0       -- antes 0.05 (neutro para não estourar)
+    colorCorrection.TintColor = Color3.fromRGB(255, 210, 170) -- FILTRO ÂMBAR/DOURADO (antes era branco)
+
+    -- ============================================
+    -- AJUSTE 4: BLOOM SUAVE (glow do sol)
+    -- ============================================
+    bloom.Intensity = 0.25                 -- brilho suave
+    bloom.Size = 10
+    bloom.Threshold = 0.7
+end
+
+applyShadows()
+
+spawn(function()
+    while true do
+        applyShadows()
+        wait(5)
+    end
+end)
+
+Lighting.Changed:Connect(function(prop)
+    if prop == "GlobalShadows" or prop == "Technology" or prop == "ShadowSoftness"
+        or prop == "Ambient" or prop == "OutdoorAmbient" or prop == "ClockTime"
+        or prop == "Brightness" then
+        applyShadows()
+    end
+end)
+
+pcall(function() setfpscap(999) end)
+
+print("✅ Pôr do sol dourado aplicado sobre a base original!")
